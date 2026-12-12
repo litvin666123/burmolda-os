@@ -3,9 +3,10 @@ name: Build BURMOLDA OS ISO
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'arena/**']
     paths:
       - 'profile-overlay/**'
+      - 'assets/**'
       - 'scripts/**'
       - 'VERSION'
       - '.github/workflows/build-iso.yml'
@@ -37,7 +38,8 @@ jobs:
                 archiso grub dosfstools squashfs-tools libisoburn \
                 mtools arch-install-scripts python
               bash -n scripts/build-iso.sh
-              python -m py_compile scripts/prepare-profile.py scripts/generate-assets.py
+              python -m py_compile scripts/prepare-profile.py scripts/generate-assets.py tests/test_prepare_profile.py
+              python -m unittest discover -s tests -v
               BURMOLDA_CI_ROOT_BUILD=1 bash ./scripts/build-iso.sh
             '
 

@@ -11,7 +11,7 @@ if ! getent group wheel >/dev/null 2>&1; then
 fi
 
 if ! id "$LIVE_USER" >/dev/null 2>&1; then
-  useradd --create-home --groups wheel --shell /bin/bash "$LIVE_USER"
+  useradd --create-home --user-group --groups wheel --shell /bin/bash "$LIVE_USER"
 fi
 
 # A password is provided as a fallback if SDDM autologin is unavailable.
@@ -19,10 +19,11 @@ fi
 # own credentials during installation.
 printf '%s:%s\n' "$LIVE_USER" "$LIVE_PASSWORD" | chpasswd
 
-install -d -o "$LIVE_USER" -g "$LIVE_USER" "/home/$LIVE_USER"
+LIVE_GROUP="$(id -gn "$LIVE_USER")"
+install -d -o "$LIVE_USER" -g "$LIVE_GROUP" "/home/$LIVE_USER"
 if [[ ! -e "/home/$LIVE_USER/.config/kdeglobals" ]]; then
   cp -a /etc/skel/. "/home/$LIVE_USER/"
 fi
-chown -R "$LIVE_USER:$LIVE_USER" "/home/$LIVE_USER"
+chown -R "$LIVE_USER:$LIVE_GROUP" "/home/$LIVE_USER"
 
 echo "Burmolda Live user '$LIVE_USER' is ready."

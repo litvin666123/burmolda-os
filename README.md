@@ -18,7 +18,7 @@ BURMOLDA OS is a dark, neon, meme-heavy KDE Plasma live desktop built on Arch Li
 
 ## Build automatically
 
-The GitHub Actions workflow is triggered by pushes to main and can also be started manually.
+The GitHub Actions workflow is triggered by pushes to main and `arena/**` branches, and can also be started manually.
 
 1. Open the repository's **Actions** tab.
 2. Select **Build BURMOLDA OS ISO**.

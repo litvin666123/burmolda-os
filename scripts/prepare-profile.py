@@ -25,12 +25,19 @@ def copy_tree(src: Path, dst: Path) -> None:
     for item in src.iterdir():
         target = dst / item.name
         if item.is_dir() and not item.is_symlink():
-            shutil.copytree(item, target, dirs_exist_ok=True, symlinks=True)
+            target.mkdir(parents=True, exist_ok=True)
+            target.chmod(target.stat().st_mode | 0o700)
+            copy_tree(item, target)
+            shutil.copystat(item, target, follow_symlinks=False)
         elif item.is_symlink():
             if target.exists() or target.is_symlink():
                 target.unlink()
             target.symlink_to(item.readlink())
         else:
+            # Re-running the preparer should be safe even when a previous pass
+            # tightened permissions (for example, sudoers files are mode 0440).
+            if target.exists() and not target.is_symlink():
+                target.chmod(target.stat().st_mode | 0o200)
             shutil.copy2(item, target)
 
 
@@ -78,14 +85,31 @@ def main() -> int:
         text = text[:bootmodes.start(1)] + block + " 'uefi.grub'" + text[bootmodes.end(1):]
     profiledef.write_text(text, encoding="utf-8")
 
-    existing = packages_file.read_text(encoding="utf-8")
-    with packages_file.open("a", encoding="utf-8") as out:
-        out.write("\n# Burmolda OS desktop and utilities\n")
-        for package in PACKAGES:
-            if not re.search(rf"(?m)^\s*{re.escape(package)}\s*$", existing):
-                out.write(package + "\n")
+    existing_packages = {
+        line.strip()
+        for line in packages_file.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+    missing_packages = [package for package in PACKAGES if package not in existing_packages]
+    if missing_packages:
+        with packages_file.open("a", encoding="utf-8") as out:
+            out.write("\n# Burmolda OS desktop and utilities\n")
+            out.writelines(package + "\n" for package in missing_packages)
 
     copy_tree(args.overlay, args.profile / "airootfs")
+
+    # Keep the live system's displayed release in sync with the ISO version.
+    os_release = args.profile / "airootfs/etc/os-release"
+    if os_release.is_file():
+        release_text = os_release.read_text(encoding="utf-8")
+        release_text, count = re.subn(
+            r'(?m)^PRETTY_NAME="Burmolda OS .*"$',
+            f'PRETTY_NAME="Burmolda OS {args.version} (Meme Edition)"',
+            release_text,
+            count=1,
+        )
+        if count:
+            os_release.write_text(release_text, encoding="utf-8")
 
     # GitHub's contents API stores text files as 0644; restore runtime permissions.
     live_bin = args.profile / "airootfs/usr/local/bin"
